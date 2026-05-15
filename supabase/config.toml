@@ -1,0 +1,12 @@
+# Supabase local dev — see https://supabase.com/docs/guides/cli
+project_id = "imoyoruba"
+
+[api]
+port = 54321
+
+[db]
+port = 54322
+major_version = 15
+
+[storage]
+enabled = true
