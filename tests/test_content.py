@@ -1,4 +1,5 @@
 from app.services.content import resolve_content
+from app.services.entries import normalize_slug, slugify
 
 
 def test_resolve_direct_locale():
@@ -28,3 +29,15 @@ def test_resolve_never_falls_back_to_english():
     ]
     r = resolve_content(translations, "fr")
     assert r is None
+
+
+def test_slugify_uses_first_three_words_without_diacritics():
+    text = "Ka guyan ninu ewe, ka sebé sìnu épo ẹ̀pà, eniti o yo ma yo."
+
+    assert slugify(text) == "ka-guyan-ninu"
+
+
+def test_normalize_slug_keeps_custom_slug_words_without_diacritics():
+    text = "Àkọ́lé Tí Mo Fẹ́"
+
+    assert normalize_slug(text) == "akole-ti-mo-fe"

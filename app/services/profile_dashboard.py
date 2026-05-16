@@ -118,6 +118,23 @@ def _build_recognition(stats: ProfileStats) -> list[RecognitionBadge]:
     return badges
 
 
+def _revision_activity_key(revision: EntryRevision) -> tuple[UUID, datetime, str]:
+    return (
+        revision.entry_id,
+        revision.created_at,
+        (revision.change_summary or "").strip(),
+    )
+
+
+def _is_initial_entry_revision(revision: EntryRevision) -> bool:
+    entry = revision.entry
+    return (
+        entry is not None
+        and entry.created_by == revision.created_by
+        and entry.created_at == revision.created_at
+    )
+
+
 async def patch_me_profile(
     session: AsyncSession,
     user_id: UUID,
@@ -271,7 +288,14 @@ async def get_profile_dashboard(
             )
         )
 
+    seen_revision_activity: set[tuple[UUID, datetime, str]] = set()
     for r in revisions:
+        if _is_initial_entry_revision(r):
+            continue
+        activity_key = _revision_activity_key(r)
+        if activity_key in seen_revision_activity:
+            continue
+        seen_revision_activity.add(activity_key)
         ent = r.entry
         ts = r.created_at
         title = _yo_headline(ent)

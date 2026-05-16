@@ -90,6 +90,7 @@ class Entry(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
     deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    comment_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
     domain: Mapped["Domain"] = relationship()
     entry_type: Mapped["EntryType"] = relationship()
@@ -115,6 +116,7 @@ class Entry(Base):
     search_indexes: Mapped[list["EntrySearchIndex"]] = relationship(
         back_populates="entry", cascade="all, delete-orphan"
     )
+    comments: Mapped[list["EntryComment"]] = relationship(back_populates="entry", cascade="all, delete-orphan")
 
 
 class EntryTranslation(Base):
@@ -262,6 +264,19 @@ class EntryRevision(Base):
     entry: Mapped["Entry"] = relationship(back_populates="revisions")
 
 
+class EntryComment(Base):
+    __tablename__ = "entry_comments"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    entry_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("entries.id"), nullable=False)
+    author_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("profiles.id"), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    entry: Mapped["Entry"] = relationship(back_populates="comments")
+    author: Mapped["Profile"] = relationship()
+
+
 class EntrySearchIndex(Base):
     __tablename__ = "entry_search_index"
     __table_args__ = (UniqueConstraint("entry_id", "locale", name="uq_entry_search_index"),)
@@ -279,3 +294,4 @@ class EntrySearchIndex(Base):
 
 Index("ix_entries_domain_deleted", Entry.domain_id, Entry.deleted_at)
 Index("ix_entry_translations_status", EntryTranslation.status)
+Index("ix_entry_comments_entry_created", EntryComment.entry_id, EntryComment.created_at)

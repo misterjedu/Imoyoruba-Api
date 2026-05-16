@@ -92,7 +92,21 @@ See [`.env.example`](.env.example). Supabase Cloud uses:
 | GET | `/v1/domains/owe/entries/{slug}?locale=` | Detail |
 | POST | `/v1/domains/owe/entries` | Create (auth) |
 | PATCH | `/v1/domains/owe/entries/{slug}` | Update (auth) |
+| DELETE | `/v1/domains/owe/entries/{slug}` | Delete (creator or moderator/admin) |
 | GET | `/v1/domains/owe/entries/{slug}/revisions/diff` | Revision diff (auth) |
+| GET | `/v1/admin/users` | List profiles + search (`q=`) — **super_admin only** |
+| PATCH | `/v1/admin/users/{user_id}/role` | Set role to `contributor` / `moderator` / `admin` — **super_admin only** |
+
+### First super-admin (bootstrap)
+
+Roles live in Postgres on `profiles.role`. The API does **not** allow promoting anyone to `super_admin` via `PATCH /admin/users/.../role`.
+
+1. Sign up or sign in once, then copy the user id from **Supabase → Authentication → Users** or from `GET /v1/auth/me` as `user_id`.
+2. In **Supabase → SQL Editor** (or any client against the same DB), run:
+
+   `UPDATE profiles SET role = 'super_admin' WHERE id = '<user-uuid>';`
+
+Additional super-admins: repeat the SQL step, or allow your product policy to expose `super_admin` via the admin API later (not recommended without audit controls).
 
 ## Tests
 

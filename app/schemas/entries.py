@@ -1,7 +1,7 @@
 from typing import Any, Literal, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 TranslationStatus = Literal[
     "DRAFT",
@@ -10,6 +10,47 @@ TranslationStatus = Literal[
     "CANONICAL",
     "DISPUTED",
 ]
+
+ModerationAction = Literal["request_revision", "reject"]
+
+
+class EntryModerationRequest(BaseModel):
+    action: ModerationAction
+    comment: Optional[str] = None
+
+    @model_validator(mode="after")
+    def comment_required_for_revision(self) -> "EntryModerationRequest":
+        if self.action == "request_revision":
+            if not (self.comment or "").strip():
+                raise ValueError("comment is required for request_revision")
+        return self
+
+
+class EntryCommentCreateRequest(BaseModel):
+    body: str
+
+    @field_validator("body")
+    @classmethod
+    def body_must_not_be_blank(cls, value: str) -> str:
+        body = value.strip()
+        if not body:
+            raise ValueError("comment body is required")
+        return body
+
+
+class EntryCommentItem(BaseModel):
+    id: UUID
+    body: str
+    created_at: str
+    author_id: UUID
+    author_name: Optional[str] = None
+
+
+class EntryCommentListResponse(BaseModel):
+    items: list[EntryCommentItem]
+    total: int
+    limit: int
+    offset: int
 
 
 class MeaningPlain(BaseModel):
@@ -65,6 +106,7 @@ class EntryCreateRequest(BaseModel):
 
 
 class EntryUpdateRequest(BaseModel):
+    slug: Optional[str] = None
     primary_dialect: Optional[str] = None
     category_slugs: Optional[list[str]] = None
     tag_slugs: Optional[list[str]] = None
@@ -112,6 +154,16 @@ class EntryListResponse(BaseModel):
     total: int
 
 
+class PendingEntryListItem(EntryListItem):
+    created_by_user_id: Optional[str] = None
+    updated_at: Optional[str] = None
+
+
+class PendingEntryListResponse(BaseModel):
+    items: list[PendingEntryListItem]
+    total: int
+
+
 class EntryDetailResponse(BaseModel):
     slug: str
     domain: str
@@ -134,6 +186,8 @@ class EntryDetailResponse(BaseModel):
     last_edited_days_ago: Optional[int] = None
     last_edited_by: Optional[str] = None
     historical_photo_count: int = 0
+    created_by_user_id: Optional[str] = None
+    comment_count: int = 0
 
 
 class RevisionSummary(BaseModel):

@@ -41,7 +41,7 @@ async def create_revision(
 
 
 def diff_snapshots(old: dict[str, Any], new: dict[str, Any]) -> list[dict[str, Any]]:
-    """Structured text diff for revision bodies (plain meaning paragraphs)."""
+    """Structured diff for editable revision snapshot fields."""
     old_meaning = _meaning_text(old)
     new_meaning = _meaning_text(new)
     differ = difflib.unified_diff(
@@ -50,7 +50,47 @@ def diff_snapshots(old: dict[str, Any], new: dict[str, Any]) -> list[dict[str, A
         lineterm="",
     )
     lines = list(differ)
-    return [{"type": "unified_diff", "lines": lines}]
+    diffs: list[dict[str, Any]] = [{"type": "unified_diff", "lines": lines}]
+
+    for path in _METADATA_DIFF_PATHS:
+        old_value = _snapshot_value(old, path)
+        new_value = _snapshot_value(new, path)
+        if old_value != new_value:
+            diffs.append(
+                {
+                    "type": "field_change",
+                    "path": ".".join(path),
+                    "old": old_value,
+                    "new": new_value,
+                }
+            )
+
+    return diffs
+
+
+_METADATA_DIFF_PATHS: tuple[tuple[str, ...], ...] = (
+    ("entry", "slug"),
+    ("entry", "domain"),
+    ("entry", "entry_type"),
+    ("entry", "primary_dialect"),
+    ("entry", "category_slugs"),
+    ("entry", "tag_slugs"),
+    ("entry", "sources"),
+    ("entry", "related_slugs"),
+    ("translation", "status"),
+    ("translation", "headline"),
+    ("translation", "examples"),
+    ("translation", "variants"),
+)
+
+
+def _snapshot_value(snapshot: dict[str, Any], path: tuple[str, ...]) -> Any:
+    value: Any = snapshot
+    for key in path:
+        if not isinstance(value, dict):
+            return None
+        value = value.get(key)
+    return value
 
 
 def _meaning_text(snapshot: dict[str, Any]) -> str:
